@@ -25,6 +25,7 @@ from lib.request_api import weatherflow_api, checkwx_api
 from lib.system      import system
 from lib             import derived_variables as derive
 from lib             import properties
+from lib.platform_compat import twelve_hour_time_format
 
 # Import required Kivy modules
 from kivy.logger import Logger
@@ -137,10 +138,7 @@ class sager_forecast():
 
         # Set time format based on user configuration
         if self.app.config['Display']['TimeFormat'] == '12 hr':
-            if self.app.config['System']['Hardware'] != 'Other':
-                time_format = '%-I:%M %P'
-            else:
-                time_format = '%I:%M %p'
+            time_format = twelve_hour_time_format(lowercase_meridiem=True)
         else:
             time_format = '%H:%M'
 

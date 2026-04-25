@@ -207,9 +207,13 @@
                             on_release: app.stop()
                         MenuButton:
                             text: 'Reboot'
+                            disabled: not app.supports_power_controls
+                            opacity: 1 if app.supports_power_controls else 0.5
                             on_release: app.reboot_system()
                         MenuButton:
                             text: 'Shutdown'
+                            disabled: not app.supports_power_controls
+                            opacity: 1 if app.supports_power_controls else 0.5
                             on_release: app.shutdown_system()
             MainMenuTab:
                 text: 'Station'

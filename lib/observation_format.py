@@ -17,6 +17,7 @@ this program. If not, see <http://www.gnu.org/licenses/>.
 
 # Import required modules
 from lib      import derived_variables as derive
+from lib.platform_compat import twelve_hour_time_format
 from datetime import datetime
 import pytz
 
@@ -471,10 +472,7 @@ def format(Obs, obType, config=[]):
                     else:
                         Tz = pytz.timezone(config['Station']['Timezone'])
                         if config['Display']['TimeFormat'] == '12 hr':
-                            if config['System']['Hardware'] == 'Other':
-                                Format = '%#I:%M %p'
-                            else:
-                                Format = '%-I:%M %p'
+                            Format = twelve_hour_time_format()
                         else:
                             Format = '%H:%M'
                         cObs[ii - 1] = datetime.fromtimestamp(cObs[ii - 1], Tz).strftime(Format)

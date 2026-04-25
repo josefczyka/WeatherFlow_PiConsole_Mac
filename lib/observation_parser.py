@@ -16,6 +16,7 @@ this program. If not, see <http://www.gnu.org/licenses/>.
 """
 
 # Import required library modules
+from collections     import defaultdict
 from lib.request_api import weatherflow_api
 from lib.system      import system
 from lib             import derived_variables  as derive
@@ -66,7 +67,7 @@ class obs_parser():
 
         # Define instance variables
         self.display_obs = properties.Obs()
-        self.api_data    = {}
+        self.api_data    = defaultdict(dict)
         self.transmit    = 1
         self.flag_api    = [1, 1, 1, 1]
 
@@ -635,7 +636,7 @@ class obs_parser():
         self.device_obs  = device_obs.copy()
         self.derive_obs  = derive_obs.copy()
         self.flag_api    = [1, 1, 1, 1]
-        self.api_data    = {}
+        self.api_data    = defaultdict(dict)
         self.update_display('obs_reset')
 
     @mainthread

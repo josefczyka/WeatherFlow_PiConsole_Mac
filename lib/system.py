@@ -18,6 +18,7 @@ this program. If not, see <http://www.gnu.org/licenses/>.
 # Import required library modules
 from lib.request_api import github_api
 from lib             import properties
+from lib.platform_compat import twelve_hour_time_format
 
 # Import required panels
 from panels.update  import update_notification
@@ -53,10 +54,7 @@ class system():
         if 'Display' in self.app.config:
             if 'TimeFormat' in self.app.config['Display'] and 'DateFormat' in self.app.config['Display']:
                 if self.app.config['Display']['TimeFormat'] == '12 hr':
-                    if self.app.config['System']['Hardware'] == 'Other':
-                        TimeFormat = '%#I:%M:%S %p'
-                    else:
-                        TimeFormat = '%-I:%M:%S %p'
+                    TimeFormat = twelve_hour_time_format(include_seconds=True)
                 else:
                     TimeFormat = '%H:%M:%S'
                 if self.app.config['Display']['DateFormat']  == 'Mon, Jan 01 0000':

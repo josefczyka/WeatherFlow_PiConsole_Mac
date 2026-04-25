@@ -17,6 +17,7 @@ this program. If not, see <http://www.gnu.org/licenses/>.
 
 # Import required modules
 from kivy.logger    import Logger
+from lib.platform_compat import is_macos
 from packaging      import version
 from tzlocal        import get_localzone
 import configparser
@@ -889,7 +890,7 @@ def default_config_file():
                                                          ('IndoorTemp',            {'type': 'dependent',                              'desc': 'indoor temperature toggle'}),
                                                          ('Cursor',                {'type': 'default',   'value': '1',                'desc': 'cursor toggle'}),
                                                          ('Border',                {'type': 'default',   'value': '1',                'desc': 'border toggle'}),
-                                                         ('Fullscreen',            {'type': 'default',   'value': '1',                'desc': 'fullscreen toggle'}),
+                                                         ('Fullscreen',            {'type': 'default',   'value': '0' if is_macos() else '1', 'desc': 'fullscreen toggle'}),
                                                          ('Width',                 {'type': 'default',   'value': '800',              'desc': 'console width (pixels)'}),
                                                          ('Height',                {'type': 'default',   'value': '480',              'desc': 'console height (pixels)'})])
     config['FeelsLike'] =       collections.OrderedDict([('description',           '  "Feels Like" temperature cut-offs'),

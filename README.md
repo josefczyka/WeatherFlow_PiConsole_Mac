@@ -30,6 +30,7 @@ https://community.weatherflow.com/
 **[Auto-Start Instructions](#auto-start-instructions)**<br>
 **[Advanced: Custom Panels](#advanced-custom-panels)**<br>
 **[Advanced: Device Replacement](#advanced-device-replacement)**<br>
+**[Advanced: macOS Installation](#advanced-installation-macos)**<br>
 **[Advanced: Windows Installation](#advanced-installation-windows)**<br>
 **[Credits](#credits)**<br>
 
@@ -58,6 +59,12 @@ later, or the desktop version of Raspberry Pi OS. It will run on other
 debian-based operating systems with Python version 3.9 or above, but no direct
 support is provided for these environments.
 
+### macOS
+
+The console can also be run on macOS using a Python virtual environment. The
+Linux installer, systemd auto-start service, and in-app reboot/shutdown actions
+are not available on macOS.
+
 ## Installation Instructions
 
 The installation of the WeatherFlow PiConsole is fully automated, and can
@@ -81,6 +88,9 @@ following command:
 ```
 curl -sSL https://peted-davis.github.io/wfpiconsole | bash
 ```
+This installer is for Raspberry Pi OS and Ubuntu. If you are using macOS,
+follow **[Advanced: macOS Installation](#advanced-installation-macos)** instead.
+
 Piping a command directly to ```bash``` is controversial, as it prevents the
 user from reading code that is about to run on their system. If you are worried
 about the contents of the installer, please examine the [first](https://raw.githubusercontent.com/peted-davis/peted-davis.github.io/master/wfpiconsole)
@@ -133,12 +143,13 @@ and Smart Home Weather Stations.
 
 ### Screen size
 
-By default the PiConsole will run in full screen mode. Fullscreen mode can be
-disabled in Menu -> Settings -> Display. In this case the console will use the
-dimensions specified in the configuration file (```wfpiconsole.ini```), which
-can be changed manually. Please note that extreme changes to the aspect ratio
-will result in text fields running into one another. Under Settings -> Display
-there are also settings to show/hide the cursor and show/hide the window border.
+By default the PiConsole will run in full screen mode on Raspberry Pi and Linux
+systems. On macOS it starts in a window using the dimensions specified in the
+configuration file (```wfpiconsole.ini```), which can be changed manually.
+Fullscreen mode can still be enabled or disabled in Menu -> Settings ->
+Display. Please note that extreme changes to the aspect ratio will result in
+text fields running into one another. Under Settings -> Display there are also
+settings to show/hide the cursor and show/hide the window border.
 
 ### Remote access
 
@@ -231,6 +242,42 @@ the console to use the Tempest Statistics API endpoint using `Menu` -> `Settings
 results in a small loss of accuracy through rounding errors. Therefore it is not 
 recommended for use unless you have replaced a device within the last calendar 
 year. At the end of a calendar year, the Statistics endoint can be switched off.  
+
+## Advanced Installation: macOS
+
+The automated `wfpiconsole` installer is Linux-only, but the application can be
+run directly on macOS.
+
+1. Install Python 3 and create a virtual environment:
+```
+cd && git clone https://github.com/peted-davis/WeatherFlow_PiConsole.git
+cd WeatherFlow_PiConsole
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip setuptools
+```
+
+2. Install the PiConsole Python dependencies:
+```
+python -m pip install websockets==15.0.1 "numpy>=2.0.2" pytz==2025.2 tzlocal==5.3.1 ephem==4.2 packaging==25.0 cryptography==45.0.7 pyOpenSSL==25.1.0 certifi==2025.8.3 "kivy[base]==2.3.1"
+```
+
+3. Start the console:
+```
+python main.py
+```
+
+4. Optional: if you want a shell alias similar to the Linux install, add this to
+your shell profile:
+```
+alias wfpiconsole='cd ~/WeatherFlow_PiConsole && source .venv/bin/activate && python main.py'
+```
+
+On macOS, use `python main.py` (or the alias above) to start the console. New
+configurations open in a regular 800x480 window instead of full screen, and you
+can still toggle fullscreen later under `Menu -> Settings -> Display`. The
+`autostart-enable`, `autostart-disable`, `reboot`, and `shutdown` flows remain
+Linux-only.
 
 ## Advanced Installation: Windows
 

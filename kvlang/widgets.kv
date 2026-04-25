@@ -20,6 +20,9 @@
 ## =============================================================================
 <DisplayField@Label>
     color: utils.rgba('#c8c8c8ff')
+    text_size: self.size
+    shorten: True
+    shorten_from: 'right'
     valign: 'center'
     halign: 'center'
     markup: 1
@@ -241,4 +244,3 @@
             pos: [self.x, self.y+1]
             size: [self.width, self.height-2]
             radius: [14*app.scaleFactor]
-

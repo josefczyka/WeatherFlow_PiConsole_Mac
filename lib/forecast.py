@@ -20,6 +20,7 @@ from lib.system import system
 from lib        import observation_format as observation
 from lib        import derived_variables  as derive
 from lib        import properties
+from lib.platform_compat import twelve_hour_time_format
 
 # Import required Kivy modules
 from kivy.network.urlrequest import UrlRequest
@@ -55,23 +56,58 @@ class forecast():
                 panel.setForecastIcon()
         Clock.schedule_once(self.fetch_forecast)
 
+    def set_unavailable(self, status, retry_delay=None):
+
+        """ Reset displayed forecast values and show a status message.
+
+        INPUTS:
+            status              Forecast status message to display
+            retry_delay         Number of seconds before retrying fetch_forecast
+        """
+
+        self.met_data = properties.Met()
+        self.met_data['Status'] = status
+        self.update_display()
+
+        if hasattr(self.app, 'ForecastPanel'):
+            for panel in getattr(self.app, 'ForecastPanel'):
+                panel.setForecastIcon()
+
+        if retry_delay is not None:
+            Tz  = pytz.timezone(self.app.config['Station']['Timezone'])
+            Now = datetime.now(pytz.utc).astimezone(Tz)
+            sched_time = Now + timedelta(seconds=retry_delay)
+            seconds_sched = (sched_time - Now).total_seconds()
+            self.app.Sched.metDownload.cancel()
+            self.app.Sched.metDownload = Clock.schedule_once(self.fetch_forecast, seconds_sched)
+
     def fetch_forecast(self, *largs):
 
         """ Fetch the latest daily and hourly weather forecast data using the
         WeatherFlow BetterForecast API
         """
 
-        # Fetch latest hourly and daily forecast
-        if int(self.app.config['System']['rest_api']):
-            URL = 'https://swd.weatherflow.com/swd/rest/better_forecast?token={}&station_id={}'
-            URL = URL.format(self.app.config['Keys']['WeatherFlow'],
-                             self.app.config['Station']['StationID'])
-            UrlRequest(URL,
-                       on_success=self.success_forecast,
-                       on_failure=self.fail_forecast,
-                       on_error=self.fail_forecast,
-                       timeout=int(self.app.config['System']['Timeout']),
-                       ca_file=certifi.where())
+        if not int(self.app.config['System']['rest_api']):
+            self.set_unavailable('Enable REST API to\nshow forecast')
+            return
+
+        token = self.app.config['Keys']['WeatherFlow']
+        station_id = self.app.config['Station']['StationID']
+        latitude = self.app.config['Station']['Latitude']
+        longitude = self.app.config['Station']['Longitude']
+
+        if not token or not station_id or not latitude or not longitude:
+            self.set_unavailable('Configure WeatherFlow\nto show forecast')
+            return
+
+        URL = 'https://swd.weatherflow.com/swd/rest/better_forecast?token={}&station_id={}&lat={}&lon={}'
+        URL = URL.format(token, station_id, latitude, longitude)
+        UrlRequest(URL,
+                   on_success=self.success_forecast,
+                   on_failure=self.fail_forecast,
+                   on_error=self.fail_forecast,
+                   timeout=int(self.app.config['System']['Timeout']),
+                   ca_file=certifi.where())
 
     def schedule_forecast(self, dt):
 
@@ -115,39 +151,7 @@ class forecast():
 
         """
 
-        # Set forecast variables to blank and indicate to user that forecast is
-        # unavailable
-        self.met_data['Valid']        = '--'
-        self.met_data['Temp']         = '--'
-        self.met_data['highTemp']     = '--'
-        self.met_data['lowTemp']      = '--'
-        self.met_data['WindSpd']      = '--'
-        self.met_data['WindGust']     = '--'
-        self.met_data['WindDir']      = '--'
-        self.met_data['PrecipPercnt'] = '--'
-        self.met_data['PrecipDay']    = '--'
-        self.met_data['PrecipAmount'] = '--'
-        self.met_data['PrecipType']   = '--'
-        self.met_data['Conditions']   = ''
-        self.met_data['Icon']         = '-'
-        self.met_data['Status']       = 'Forecast currently\nunavailable...'
-
-        # Update display
-        self.update_display()
-
-        # Update forecast icon
-        if hasattr(self.app, 'ForecastPanel'):
-            for panel in getattr(self.app, 'ForecastPanel'):
-                panel.setForecastIcon()
-
-        # Schedule new forecast to be downloaded in 5 minutes. Note secondsSched
-        # refers to number of seconds since the function was last called.
-        Tz  = pytz.timezone(self.app.config['Station']['Timezone'])
-        Now = datetime.now(pytz.utc).astimezone(Tz)
-        sched_time = Now + timedelta(minutes=5)
-        secondsSched = (sched_time - Now).total_seconds()
-        self.app.Sched.metDownload.cancel()
-        self.app.Sched.metDownload = Clock.schedule_once(self.fetch_forecast, secondsSched)
+        self.set_unavailable('Forecast currently\nunavailable...', retry_delay=300)
 
     def parse_forecast(self):
 
@@ -168,10 +172,7 @@ class forecast():
 
         # Set time format based on user configuration
         if self.app.config['Display']['TimeFormat'] == '12 hr':
-            if self.app.config['System']['Hardware'] == 'Other':
-                TimeFormat = '%#I %p'
-            else:
-                TimeFormat = '%-I %p'
+            TimeFormat = twelve_hour_time_format(include_minutes=False)
         else:
             TimeFormat = '%H:%M'
 
@@ -184,12 +185,12 @@ class forecast():
             # Extract 'valid from' time of all available hourly forecasts and
             # retrieve forecast for the current hour
             Hours          = list(forecast['time'] for forecast in hourlyForecasts)
-            hoursInd       = bisect.bisect(Hours, int(UNIX.time()))
+            hoursInd       = min(bisect.bisect(Hours, int(UNIX.time())), len(hourlyForecasts) - 1)
             hourlyCurrent  = hourlyForecasts[hoursInd]
             hourlyLocalDay = hourlyCurrent['local_day']
 
             # Extract 'Valid' until time of forecast for current hour
-            Valid = Hours[bisect.bisect(Hours, int(UNIX.time()))]
+            Valid = Hours[hoursInd]
             Valid = datetime.fromtimestamp(Valid, pytz.utc).astimezone(Tz)
 
             # Extract 'day_start_local' time of all available daily forecasts and
@@ -234,7 +235,7 @@ class forecast():
                 Ind = next(i for i, C in enumerate(conditionList) if C != hourlyCurrent['conditions'])
             except StopIteration:
                 Ind = len(conditionList) - 1
-            Time = datetime.fromtimestamp(Hours[Ind], pytz.utc).astimezone(Tz)
+            Time = datetime.fromtimestamp(Hours[hoursInd + Ind], pytz.utc).astimezone(Tz)
             if Time.date() == Now.date():
                 Conditions = hourlyCurrent['conditions'].capitalize() + ' until ' + datetime.strftime(Time, TimeFormat) + ' today'
             elif Time.date() == Now.date() + timedelta(days=1):

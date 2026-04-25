@@ -26,6 +26,7 @@ REBOOT = 0
 # ==============================================================================
 # Import required modules
 import os
+from lib.platform_compat import supports_power_controls, uses_linux_graphics_backend
 
 # Set KIVY_LOG_MODE environment variable
 os.environ['KIVY_LOG_MODE'] = 'MIXED'
@@ -54,7 +55,7 @@ config = configparser.ConfigParser()
 config.read('wfpiconsole.ini')
 
 # Initialise Kivy backend based on current hardware
-if config['System']['Hardware'] != 'Other':
+if uses_linux_graphics_backend(config['System']['Hardware']):
     os.environ['SDL_VIDEO_ALLOW_SCREENSAVER'] = '1'
     os.environ['KIVY_GRAPHICS'] = 'gles'
     os.environ['KIVY_WINDOW']   = 'sdl2'
@@ -109,7 +110,7 @@ kivyconfig.write()
 # ==============================================================================
 from kivy.uix.boxlayout      import BoxLayout
 from kivy.properties         import StringProperty
-from kivy.properties         import DictProperty, NumericProperty
+from kivy.properties         import BooleanProperty, DictProperty, NumericProperty
 from kivy.core.window        import Window
 from kivy.factory            import Factory
 from kivy.logger             import Logger
@@ -171,6 +172,7 @@ class wfpiconsole(App):
 
     # Define App class dictionary properties
     Sched = DictProperty([])
+    supports_power_controls = BooleanProperty(supports_power_controls())
 
     # Define display properties
     scaleFactor = NumericProperty(1)
@@ -183,6 +185,9 @@ class wfpiconsole(App):
         # Calculate initial ScaleFactor and bind self.set_scale_factor to Window
         # on_resize
         self.window = Window
+        if not int(self.config['Display']['Fullscreen']):
+            self.window.minimum_width = 800
+            self.window.minimum_height = 480
         self.set_scale_factor(self.window, self.window.width, self.window.height)
         self.window.bind(on_resize=self.set_scale_factor)
         from kivy.modules import inspector
@@ -212,6 +217,16 @@ class wfpiconsole(App):
         # Return ScreenManager
         return self.screenManager
 
+    # RETURN MAXIMUM DISPLAY SCALE FACTOR FOR CURRENT PANEL DENSITY
+    # --------------------------------------------------------------------------
+    def get_max_scale_factor(self):
+        panel_count = int(self.config['Display']['PanelCount'])
+        if panel_count <= 1:
+            return 1.65
+        if panel_count <= 4:
+            return 1.35
+        return 1.15
+
     # DISCONNECT connection_client WHEN CLOSING APP
     # --------------------------------------------------------------------------
     def on_stop(self):
@@ -220,8 +235,9 @@ class wfpiconsole(App):
     # SET DISPLAY SCALE FACTOR BASED ON SCREEN DIMENSIONS
     # --------------------------------------------------------------------------
     def set_scale_factor(self, instance, x, y):
-        self.scaleFactor = min(x / 800, y / 480)
-        if self.scaleFactor > 1 or int(self.config['Display']['PanelCount']) < 6:
+        raw_scale = min(x / 800, y / 480)
+        self.scaleFactor = min(raw_scale, self.get_max_scale_factor())
+        if raw_scale > 1 or int(self.config['Display']['PanelCount']) < 6:
             self.scaleSuffix = '_hR.png'
         else:
             self.scaleSuffix = '_lR.png'
@@ -385,6 +401,14 @@ class wfpiconsole(App):
         if section == 'System' and key == 'SagerInterval':
             Clock.schedule_once(self.sager.schedule_forecast)
 
+        # Update weather forecast display when REST API services are toggled
+        if section == 'System' and key == 'rest_api':
+            if int(value):
+                Clock.schedule_once(self.forecast.fetch_forecast)
+            else:
+                self.Sched.metDownload.cancel()
+                self.forecast.set_unavailable('Enable REST API to\nshow forecast')
+
         # Force rest_api services if Websocket connection is selected
         if ((section == 'System' and key == 'Connection' and value == 'Websocket')
                 or (section == 'System' and key == 'rest_api' and self.config['System']['Connection'] == 'Websocket')):
@@ -436,6 +460,9 @@ class wfpiconsole(App):
     # EXIT CONSOLE AND SHUTDOWN SYSTEM
     # --------------------------------------------------------------------------
     def shutdown_system(self):
+        if not self.supports_power_controls:
+            Logger.warning('System: Shutdown is only supported on Linux')
+            return
         global SHUTDOWN
         SHUTDOWN = 1
         self.stop()
@@ -443,6 +470,9 @@ class wfpiconsole(App):
     # EXIT CONSOLE AND REBOOT SYSTEM
     # --------------------------------------------------------------------------
     def reboot_system(self):
+        if not self.supports_power_controls:
+            Logger.warning('System: Reboot is only supported on Linux')
+            return
         global REBOOT
         REBOOT = 1
         self.stop()
@@ -613,10 +643,13 @@ if __name__ == '__main__':
     try:
         wfpiconsole_app = wfpiconsole()
         wfpiconsole_app.run()
-        if REBOOT:
-            subprocess.call('sudo shutdown -r now', shell=True)
-        elif SHUTDOWN:
-            subprocess.call('sudo shutdown -h now', shell=True)
+        if supports_power_controls():
+            if REBOOT:
+                subprocess.call(['sudo', 'shutdown', '-r', 'now'])
+            elif SHUTDOWN:
+                subprocess.call(['sudo', 'shutdown', '-h', 'now'])
+        elif REBOOT or SHUTDOWN:
+            Logger.warning('System: Power controls are only supported on Linux')
     except KeyboardInterrupt:
         wfpiconsole_app.stop()
     except Exception:
